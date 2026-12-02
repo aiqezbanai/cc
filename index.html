@@ -12,8 +12,6 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- PapaParse for robust CSV parsing -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-    <!-- SQL.js for real SQLite database reading & binary export -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -61,6 +59,24 @@
             border-color: #635bff !important;
             background-color: #f5f3ff !important;
         }
+        .table-fullscreen-active {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            z-index: 9999 !important;
+            background: #ffffff !important;
+            border-radius: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        .table-fullscreen-active .grid-scroll-container {
+            flex: 1 1 auto !important;
+            max-height: none !important;
+            height: 100% !important;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-brand-600 selection:text-white">
@@ -76,7 +92,7 @@
             </div>
             
             <nav class="hidden md:flex items-center space-x-6 text-sm font-medium text-slate-600">
-                <a href="#converter-tool" onclick="switchDirection('csv-to-db')" class="text-brand-600 font-semibold">CSV ↔ Database</a>
+                <a href="#converter-tool" class="text-brand-600 font-semibold">CSV ⇄ Database</a>
                 <a href="#how-it-works" class="hover:text-slate-900 transition-colors">How it Works</a>
                 <a href="#features" class="hover:text-slate-900 transition-colors">Features</a>
                 <a href="#faq" class="hover:text-slate-900 transition-colors">FAQ</a>
@@ -100,10 +116,10 @@
             <span>Free Online Database Utility • 100% Client-Side & Secure</span>
         </div>
         <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight max-w-3xl mx-auto leading-tight">
-            Convert <span class="text-brand-600">CSV ↔ Database</span> Online in Seconds
+            Convert <span class="text-brand-600">CSV ⇄ Database</span> Online in Seconds
         </h1>
         <p class="mt-4 text-base sm:text-lg text-slate-600 max-w-2xl mx-auto">
-            Convert CSV to SQLite, SQL Server, MySQL, Desktop & Backup database formats — or import existing database files and export clean CSV data.
+            Convert CSV to Database formats or import Database files into CSV, inspect and edit tables in fullscreen, and export in your chosen database format.
         </p>
     </section>
 
@@ -111,21 +127,23 @@
     <main id="converter-tool" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
         <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200 overflow-hidden">
             
-            <!-- Primary Converter Direction Switcher (A: CSV to Database | B: Database to CSV) -->
-            <div class="bg-slate-900 text-white px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center space-x-2">
-                    <button id="dir-csv-to-db" onclick="switchDirection('csv-to-db')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 text-white shadow-sm flex items-center space-x-2 transition-all">
-                        <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
-                        <span>A. CSV to Database Converter</span>
+            <!-- Converter Direction Mode Switcher (CSV -> Database Converter / Database -> CSV Converter) -->
+            <div class="bg-slate-900 text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="mode-csv-to-db" onclick="setConversionDirection('csv-to-db')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white flex items-center space-x-2 transition-all">
+                        <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5"></i>
+                        <span>CSV 🡺 Database Converter</span>
                     </button>
-                    <button id="dir-db-to-csv" onclick="switchDirection('db-to-csv')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-2 transition-all">
-                        <i data-lucide="arrow-left-circle" class="w-4 h-4"></i>
-                        <span>B. Database to CSV Converter</span>
+                    <button id="mode-db-to-csv" onclick="setConversionDirection('db-to-csv')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:text-white flex items-center space-x-2 transition-all">
+                        <i data-lucide="arrow-left-circle" class="w-3.5 h-3.5"></i>
+                        <span>Database 🡺 CSV Converter</span>
                     </button>
                 </div>
-                <div class="text-xs text-slate-400 hidden sm:flex items-center space-x-1.5">
-                    <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-brand-400"></i>
-                    <span>Supports 19 Database & Backup Extensions</span>
+
+                <!-- Detected Database Format Badge (Database -> CSV Converter) -->
+                <div id="detected-db-format-bar" class="flex items-center space-x-2 text-xs bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-lg">
+                    <span class="text-slate-400">Database Format:</span>
+                    <span id="detected-db-format-value" class="font-mono font-semibold text-emerald-400">None / CSV Source</span>
                 </div>
             </div>
 
@@ -134,19 +152,49 @@
                 <div class="flex items-center space-x-2">
                     <button id="tab-upload" onclick="switchInputMode('upload')" class="px-4 py-2 rounded-lg text-sm font-semibold bg-white text-brand-600 shadow-sm border border-slate-200 flex items-center space-x-2 transition-all">
                         <i data-lucide="upload-cloud" class="w-4 h-4"></i>
-                        <span id="tab-upload-label">Upload CSV File</span>
+                        <span id="upload-tab-label">Upload CSV / Database File</span>
                     </button>
                     <button id="tab-paste" onclick="switchInputMode('paste')" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center space-x-2 transition-all">
                         <i data-lucide="clipboard-paste" class="w-4 h-4"></i>
-                        <span id="tab-paste-label">Paste Raw Text / SQL</span>
+                        <span>Paste Content</span>
                     </button>
                 </div>
 
-                <!-- Parsing Options -->
+                <!-- CSV / Database Parsing & Target Format Options -->
                 <div class="flex flex-wrap items-center gap-4 text-sm">
-                    <div id="db-table-selector-wrap" class="hidden flex items-center space-x-2">
-                        <label for="db-table-select" class="text-slate-500 font-medium">DB Table:</label>
-                        <select id="db-table-select" onchange="selectImportedDBTable(this.value)" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+                    <div class="flex items-center space-x-2">
+                        <label for="target-db-format-select" class="text-slate-600 font-semibold text-xs">Target Database Format:</label>
+                        <select id="target-db-format-select" onchange="handleTargetDBFormatChange()" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <optgroup label="Локальные и встраиваемые базы данных">
+                                <option value=".db">.db</option>
+                                <option value=".sqlite">.sqlite</option>
+                                <option value=".sqlite3">.sqlite3</option>
+                                <option value=".sqlitedb">.sqlitedb</option>
+                                <option value=".wal">.wal</option>
+                                <option value=".shm">.shm</option>
+                            </optgroup>
+                            <optgroup label="Серверные СУБД (SQL Server, MySQL и др.)">
+                                <option value=".mdf">.mdf</option>
+                                <option value=".ndf">.ndf</option>
+                                <option value=".ldf">.ldf</option>
+                                <option value=".ibd">.ibd</option>
+                                <option value=".my">.my</option>
+                            </optgroup>
+                            <optgroup label="Настольные и унаследованные форматы">
+                                <option value=".accdb">.accdb</option>
+                                <option value=".mdb">.mdb</option>
+                                <option value=".dbf">.dbf</option>
+                                <option value=".nsf">.nsf</option>
+                                <option value=".fdb">.fdb</option>
+                                <option value=".gdb">.gdb</option>
+                            </optgroup>
+                            <optgroup label="Резервные копии и SQL-скрипты">
+                                <option value=".sql" selected>.sql</option>
+                                <option value=".bak">.bak</option>
+                                <option value=".dif">.dif</option>
+                                <option value=".trn">.trn</option>
+                            </optgroup>
+                        </select>
                     </div>
 
                     <div class="flex items-center space-x-2">
@@ -154,7 +202,7 @@
                         <input type="text" id="table-name-input" value="customers_db" oninput="refreshOutputs()" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 w-36">
                     </div>
 
-                    <div id="csv-delimiter-wrap" class="flex items-center space-x-2">
+                    <div class="flex items-center space-x-2">
                         <label for="delimiter-select" class="text-slate-500 font-medium">Delimiter:</label>
                         <select id="delimiter-select" onchange="reparseCurrentInput()" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
                             <option value="">Auto-detect</option>
@@ -165,7 +213,7 @@
                         </select>
                     </div>
 
-                    <label id="csv-header-wrap" class="inline-flex items-center space-x-2 cursor-pointer select-none">
+                    <label class="inline-flex items-center space-x-2 cursor-pointer select-none">
                         <input type="checkbox" id="has-header-check" checked onchange="reparseCurrentInput()" class="rounded text-brand-600 focus:ring-brand-500 border-slate-300 w-4 h-4">
                         <span class="text-slate-600 font-medium text-xs">First row is header</span>
                     </label>
@@ -178,31 +226,22 @@
                 <div id="upload-zone" class="relative border-2 border-dashed border-slate-300 rounded-xl p-8 sm:p-10 text-center hover:border-brand-500 hover:bg-brand-50/30 transition-all cursor-pointer group" onclick="document.getElementById('csv-file-input').click()">
                     <input type="file" id="csv-file-input" accept=".csv,.tsv,.txt,.db,.sqlite,.sqlite3,.sqlitedb,.wal,.shm,.mdf,.ndf,.ldf,.ibd,.my,.accdb,.mdb,.dbf,.nsf,.fdb,.gdb,.sql,.bak,.dif,.trn" class="hidden" onchange="handleFileUpload(event)">
                     <div class="w-14 h-14 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center mx-auto mb-4 group-hover:scale-105 transition-transform">
-                        <i id="upload-zone-icon" data-lucide="file-spreadsheet" class="w-7 h-7"></i>
+                        <i data-lucide="file-spreadsheet" class="w-7 h-7"></i>
                     </div>
-                    <h3 id="upload-zone-title" class="text-base font-semibold text-slate-900">Click to upload or drag and drop your CSV file</h3>
-                    <p id="upload-zone-subtitle" class="text-xs text-slate-500 mt-1">Supports .CSV, .TSV, or plain text delimited files (Processed locally in your browser)</p>
-                    
-                    <!-- Supported Database Extensions Badges (Shown in DB to CSV mode or informative badge) -->
-                    <div id="db-formats-showcase" class="mt-4 flex flex-wrap justify-center gap-1.5 max-w-3xl mx-auto">
-                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[11px] border border-slate-200">.db .sqlite .sqlite3 .sqlitedb .wal .shm</span>
-                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[11px] border border-slate-200">.mdf .ndf .ldf .ibd .my</span>
-                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[11px] border border-slate-200">.accdb .mdb .dbf .nsf .fdb .gdb</span>
-                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[11px] border border-slate-200">.sql .bak .dif .trn</span>
-                    </div>
-
+                    <h3 class="text-base font-semibold text-slate-900">Click to upload or drag and drop your CSV or Database file</h3>
+                    <p class="text-xs text-slate-500 mt-1">Supports .CSV, .TSV, .TXT and Database formats (.db, .sqlite, .sqlite3, .sqlitedb, .wal, .shm, .mdf, .ndf, .ldf, .ibd, .my, .accdb, .mdb, .dbf, .nsf, .fdb, .gdb, .sql, .bak, .dif, .trn)</p>
                     <div id="file-info-badge" class="hidden mt-4 inline-flex items-center space-x-2 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-lg text-xs font-medium">
                         <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                         <span id="uploaded-filename">data.csv</span>
                     </div>
                 </div>
 
-                <!-- Mode 2: Raw CSV / SQL Paste Area -->
+                <!-- Mode 2: Raw CSV / SQL / Database Paste Area -->
                 <div id="paste-zone" class="hidden">
                     <div class="flex items-center justify-between mb-2">
-                        <label id="paste-zone-label" for="raw-csv-textarea" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Raw CSV Content</label>
+                        <label for="raw-csv-textarea" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Raw CSV or Database Content</label>
                         <div class="space-x-2">
-                            <button onclick="loadSampleCSV()" class="text-xs font-medium text-brand-600 hover:underline">Insert Sample Data</button>
+                            <button onclick="loadSampleCSV()" class="text-xs font-medium text-brand-600 hover:underline">Insert Sample CSV</button>
                             <button onclick="clearAllData()" class="text-xs font-medium text-rose-600 hover:underline">Clear</button>
                         </div>
                     </div>
@@ -226,7 +265,7 @@
                 
                 <!-- Database Toolbar & View Switcher -->
                 <div class="px-6 py-4 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
-                    <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                    <div class="flex flex-wrap items-center space-x-1 bg-slate-100 p-1 rounded-xl">
                         <button onclick="switchOutputView('grid')" id="view-btn-grid" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center space-x-1.5 transition-all">
                             <i data-lucide="table-2" class="w-3.5 h-3.5 text-brand-600"></i>
                             <span>Database Grid View</span>
@@ -238,10 +277,6 @@
                         <button onclick="switchOutputView('sql')" id="view-btn-sql" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center space-x-1.5 transition-all">
                             <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
                             <span>SQL Export</span>
-                        </button>
-                        <button onclick="switchOutputView('csv')" id="view-btn-csv" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center space-x-1.5 transition-all">
-                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-                            <span>CSV Export</span>
                         </button>
                         <button onclick="switchOutputView('json')" id="view-btn-json" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center space-x-1.5 transition-all">
                             <i data-lucide="braces" class="w-3.5 h-3.5"></i>
@@ -262,17 +297,15 @@
                             <span>Add Record</span>
                         </button>
 
-                        <button onclick="exportToCSVFile()" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-colors">
-                            <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                            <span>Export CSV (.csv)</span>
+                        <button onclick="exportCSVFile()" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-colors">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                            <span>Export .CSV</span>
                         </button>
 
-                        <div class="relative inline-block">
-                            <button onclick="openExportFormatModal()" class="inline-flex items-center space-x-1.5 bg-brand-600 hover:bg-brand-700 text-white px-4 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-colors">
-                                <i data-lucide="database" class="w-3.5 h-3.5"></i>
-                                <span id="download-btn-label">Export Database...</span>
-                            </button>
-                        </div>
+                        <button onclick="openExportFormatModal()" class="inline-flex items-center space-x-1.5 bg-brand-600 hover:bg-brand-700 text-white px-4 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-colors">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span id="download-btn-label">Export Database (.SQL)</span>
+                        </button>
                     </div>
                 </div>
 
@@ -284,20 +317,20 @@
                             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
                             <input type="text" id="grid-search-input" oninput="renderDatabaseGrid()" placeholder="Filter database records..." class="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
                         </div>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <div class="text-xs text-slate-500 flex items-center space-x-2">
+                        <div class="flex items-center space-x-3">
+                            <div class="text-xs text-slate-500 hidden sm:flex items-center space-x-2">
                                 <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 text-brand-600"></i>
                                 <span>Tip: Click any cell to edit values directly or change column data types in headers.</span>
                             </div>
-                            <button id="fullscreen-grid-btn" onclick="toggleGridFullscreen()" class="inline-flex items-center space-x-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-colors">
-                                <i id="fullscreen-grid-icon" data-lucide="maximize-2" class="w-3.5 h-3.5 text-brand-600"></i>
-                                <span id="fullscreen-grid-label">Full Screen</span>
+                            <button id="fullscreen-table-btn" onclick="toggleTableFullscreen()" class="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+                                <i id="fullscreen-table-icon" data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                <span id="fullscreen-table-label">Fullscreen</span>
                             </button>
                         </div>
                     </div>
 
                     <!-- Responsive Data Table -->
-                    <div id="grid-table-container" class="overflow-x-auto max-h-[520px] flex-1">
+                    <div class="overflow-x-auto max-h-[520px] grid-scroll-container">
                         <table class="w-full text-left border-collapse">
                             <thead id="db-table-head" class="bg-slate-100 sticky top-0 z-10 border-b border-slate-200 text-xs font-semibold text-slate-700">
                                 <!-- Dynamically generated column headers with data type badges -->
@@ -322,7 +355,7 @@
                             <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                                 <tr>
                                     <th class="py-3 px-4">#</th>
-                                    <th class="py-3 px-4">Original Header</th>
+                                    <th class="py-3 px-4">Original CSV Header</th>
                                     <th class="py-3 px-4">Database Column Name</th>
                                     <th class="py-3 px-4">Detected Field Type</th>
                                     <th class="py-3 px-4">Primary Key</th>
@@ -346,8 +379,6 @@
                                 <option value="postgresql">PostgreSQL</option>
                                 <option value="mysql">MySQL / MariaDB</option>
                                 <option value="sqlite">SQLite</option>
-                                <option value="mssql">SQL Server (T-SQL)</option>
-                                <option value="firebird">Firebird / InterBase</option>
                             </select>
                         </div>
                         <div class="flex items-center space-x-2">
@@ -357,40 +388,14 @@
                             </button>
                             <button onclick="openExportFormatModal()" class="inline-flex items-center space-x-1.5 bg-brand-600 hover:bg-brand-500 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors">
                                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                                <span>Export Database Format</span>
+                                <span>Export Database</span>
                             </button>
                         </div>
                     </div>
                     <pre class="bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-x-auto max-h-[450px] text-xs font-mono text-emerald-400 leading-relaxed"><code id="sql-code-output"></code></pre>
                 </div>
 
-                <!-- VIEW 4: CSV Export View (For Database to CSV conversion) -->
-                <div id="view-csv" class="hidden p-6 bg-slate-900 text-slate-100">
-                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                        <div class="flex items-center space-x-3">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">CSV Output Delimiter:</span>
-                            <select id="csv-export-delimiter" onchange="generateCSVOutput()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                                <option value=",">Comma (,)</option>
-                                <option value=";">Semicolon (;)</option>
-                                <option value="\t">Tab (\t)</option>
-                                <option value="|">Pipe (|)</option>
-                            </select>
-                        </div>
-                        <div class="flex items-center space-x-2">
-                            <button onclick="copyCodeToClipboard('csv-code-output')" class="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors">
-                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                                <span>Copy CSV</span>
-                            </button>
-                            <button onclick="exportToCSVFile()" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                                <span>Download .CSV</span>
-                            </button>
-                        </div>
-                    </div>
-                    <pre class="bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-x-auto max-h-[450px] text-xs font-mono text-amber-300 leading-relaxed"><code id="csv-code-output"></code></pre>
-                </div>
-
-                <!-- VIEW 5: JSON Database Export View -->
+                <!-- VIEW 4: JSON Database Export View -->
                 <div id="view-json" class="hidden p-6 bg-slate-900 text-slate-100">
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                         <div class="flex items-center space-x-3">
@@ -418,103 +423,55 @@
         </div>
     </main>
 
-    <!-- Export Format Selection Modal -->
-    <div id="export-format-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <!-- Database Export Format Selection Modal -->
+    <div id="export-format-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden">
             <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                <div class="flex items-center space-x-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center">
-                        <i data-lucide="database" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-base font-bold text-slate-900">Select Database Export Format</h3>
-                        <p class="text-xs text-slate-500">Choose which database file format to export your data into</p>
-                    </div>
-                </div>
-                <button onclick="closeExportFormatModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                <h3 class="text-base font-bold text-slate-900">Select Database Export Format</h3>
+                <button onclick="closeExportFormatModal()" class="text-slate-400 hover:text-slate-700">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-
-            <div class="p-6 max-h-[70vh] overflow-y-auto space-y-5">
-                <!-- Category 1: Локальные и встраиваемые базы данных -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Локальные и встраиваемые базы данных</h4>
-                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        <button onclick="executeDatabaseExport('db')" class="export-ext-btn">.db</button>
-                        <button onclick="executeDatabaseExport('sqlite')" class="export-ext-btn">.sqlite</button>
-                        <button onclick="executeDatabaseExport('sqlite3')" class="export-ext-btn">.sqlite3</button>
-                        <button onclick="executeDatabaseExport('sqlitedb')" class="export-ext-btn">.sqlitedb</button>
-                        <button onclick="executeDatabaseExport('wal')" class="export-ext-btn">.wal</button>
-                        <button onclick="executeDatabaseExport('shm')" class="export-ext-btn">.shm</button>
-                    </div>
+            <div class="p-6 space-y-4">
+                <p class="text-xs text-slate-600">Choose which Database format to export your data into:</p>
+                <select id="modal-db-format-select" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <optgroup label="Локальные и встраиваемые базы данных">
+                        <option value=".db">.db</option>
+                        <option value=".sqlite">.sqlite</option>
+                        <option value=".sqlite3">.sqlite3</option>
+                        <option value=".sqlitedb">.sqlitedb</option>
+                        <option value=".wal">.wal</option>
+                        <option value=".shm">.shm</option>
+                    </optgroup>
+                    <optgroup label="Серверные СУБД (SQL Server, MySQL и др.)">
+                        <option value=".mdf">.mdf</option>
+                        <option value=".ndf">.ndf</option>
+                        <option value=".ldf">.ldf</option>
+                        <option value=".ibd">.ibd</option>
+                        <option value=".my">.my</option>
+                    </optgroup>
+                    <optgroup label="Настольные и унаследованные форматы">
+                        <option value=".accdb">.accdb</option>
+                        <option value=".mdb">.mdb</option>
+                        <option value=".dbf">.dbf</option>
+                        <option value=".nsf">.nsf</option>
+                        <option value=".fdb">.fdb</option>
+                        <option value=".gdb">.gdb</option>
+                    </optgroup>
+                    <optgroup label="Резервные копии и SQL-скрипты">
+                        <option value=".sql">.sql</option>
+                        <option value=".bak">.bak</option>
+                        <option value=".dif">.dif</option>
+                        <option value=".trn">.trn</option>
+                    </optgroup>
+                </select>
+                <div class="flex items-center justify-end space-x-3 pt-2">
+                    <button onclick="closeExportFormatModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button onclick="confirmExportSelectedFormat()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white">Export Now</button>
                 </div>
-
-                <!-- Category 2: Серверные СУБД (SQL Server, MySQL и др.) -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Серверные СУБД (SQL Server, MySQL и др.)</h4>
-                    <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                        <button onclick="executeDatabaseExport('mdf')" class="export-ext-btn">.mdf</button>
-                        <button onclick="executeDatabaseExport('ndf')" class="export-ext-btn">.ndf</button>
-                        <button onclick="executeDatabaseExport('ldf')" class="export-ext-btn">.ldf</button>
-                        <button onclick="executeDatabaseExport('ibd')" class="export-ext-btn">.ibd</button>
-                        <button onclick="executeDatabaseExport('my')" class="export-ext-btn">.my</button>
-                    </div>
-                </div>
-
-                <!-- Category 3: Настольные и унаследованные форматы -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Настольные и унаследованные форматы</h4>
-                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        <button onclick="executeDatabaseExport('accdb')" class="export-ext-btn">.accdb</button>
-                        <button onclick="executeDatabaseExport('mdb')" class="export-ext-btn">.mdb</button>
-                        <button onclick="executeDatabaseExport('dbf')" class="export-ext-btn">.dbf</button>
-                        <button onclick="executeDatabaseExport('nsf')" class="export-ext-btn">.nsf</button>
-                        <button onclick="executeDatabaseExport('fdb')" class="export-ext-btn">.fdb</button>
-                        <button onclick="executeDatabaseExport('gdb')" class="export-ext-btn">.gdb</button>
-                    </div>
-                </div>
-
-                <!-- Category 4: Резервные копии и SQL-скрипты -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Резервные копии и SQL-скрипты</h4>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button onclick="executeDatabaseExport('sql')" class="export-ext-btn">.sql</button>
-                        <button onclick="executeDatabaseExport('bak')" class="export-ext-btn">.bak</button>
-                        <button onclick="executeDatabaseExport('dif')" class="export-ext-btn">.dif</button>
-                        <button onclick="executeDatabaseExport('trn')" class="export-ext-btn">.trn</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-                <span class="text-xs text-slate-500">Also available: <button onclick="closeExportFormatModal(); exportToCSVFile();" class="text-emerald-600 font-semibold hover:underline">Export as .CSV</button></span>
-                <button onclick="closeExportFormatModal()" class="px-4 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-100">Cancel</button>
             </div>
         </div>
     </div>
-
-    <style>
-        .export-ext-btn {
-            padding: 0.6rem 0.75rem;
-            border-radius: 0.75rem;
-            border: 1px solid #cbd5e1;
-            background-color: #f8fafc;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: #1e293b;
-            transition: all 0.15s ease;
-            text-align: center;
-        }
-        .export-ext-btn:hover {
-            background-color: #635bff;
-            border-color: #635bff;
-            color: #ffffff;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 10px rgba(99, 91, 255, 0.25);
-        }
-    </style>
 
     <!-- How It Works Section (Stackby-style 3-step guide) -->
     <section id="how-it-works" class="py-16 bg-white border-t border-slate-200">
@@ -527,20 +484,20 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
                     <div class="w-10 h-10 rounded-xl bg-brand-600 text-white font-bold flex items-center justify-center mb-4">1</div>
-                    <h3 class="text-lg font-bold text-slate-900 mb-2">Upload or Paste CSV</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed">Drag and drop your `.csv` file or paste raw comma-separated data directly into the workspace. Delimiters and headers are detected automatically.</p>
+                    <h3 class="text-lg font-bold text-slate-900 mb-2">Upload or Paste CSV / DB</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">Drag and drop your `.csv` or supported database file, or paste raw data directly into the workspace. Delimiters, database formats, and headers are detected automatically.</p>
                 </div>
 
                 <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
                     <div class="w-10 h-10 rounded-xl bg-brand-600 text-white font-bold flex items-center justify-center mb-4">2</div>
-                    <h3 class="text-lg font-bold text-slate-900 mb-2">Map Column Data Types</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed">Our engine automatically infers field types (Text, Number, Currency, Date, Email, Boolean). Edit cells inline or adjust primary keys and schema rules.</p>
+                    <h3 class="text-lg font-bold text-slate-900 mb-2">Map Column Data Types & Inspect</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">Our engine automatically infers field types (Text, Number, Currency, Date, Email, Boolean). Edit cells inline, expand the table to fullscreen, or adjust schema rules.</p>
                 </div>
 
                 <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
                     <div class="w-10 h-10 rounded-xl bg-brand-600 text-white font-bold flex items-center justify-center mb-4">3</div>
-                    <h3 class="text-lg font-bold text-slate-900 mb-2">Export to Database Format</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed">Instantly download production-ready SQL (`CREATE TABLE` & `INSERT` statements for PostgreSQL, MySQL, SQLite) or structured JSON.</p>
+                    <h3 class="text-lg font-bold text-slate-900 mb-2">Export to Database Format or CSV</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">Select your target database format on export or convert back to `.csv` and structured `.json` in one click.</p>
                 </div>
             </div>
         </div>
@@ -560,7 +517,7 @@
                         <i data-lucide="shield-check" class="w-5 h-5"></i>
                     </div>
                     <h4 class="font-bold text-slate-900 text-base mb-1.5">100% Private & Local</h4>
-                    <p class="text-xs text-slate-600 leading-relaxed">Your CSV data never leaves your browser. All parsing, type detection, and SQL generation happen locally on your device.</p>
+                    <p class="text-xs text-slate-600 leading-relaxed">Your CSV and database files never leave your browser. All parsing, type detection, and SQL generation happen locally on your device.</p>
                 </div>
 
                 <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
@@ -576,15 +533,15 @@
                         <i data-lucide="edit-3" class="w-5 h-5"></i>
                     </div>
                     <h4 class="font-bold text-slate-900 text-base mb-1.5">Interactive Grid Editor</h4>
-                    <p class="text-xs text-slate-600 leading-relaxed">Filter records, fix typos in cells, add new rows, or remove invalid entries before exporting your database.</p>
+                    <p class="text-xs text-slate-600 leading-relaxed">Filter records, fix typos in cells, add new rows, remove invalid entries, or toggle fullscreen table view before exporting.</p>
                 </div>
 
                 <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                     <div class="w-10 h-10 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center mb-4">
                         <i data-lucide="layers" class="w-5 h-5"></i>
                     </div>
-                    <h4 class="font-bold text-slate-900 text-base mb-1.5">Multi-Dialect Support</h4>
-                    <p class="text-xs text-slate-600 leading-relaxed">Generate clean syntax tailored for PostgreSQL, MySQL, SQLite, or REST-ready JSON payloads in one click.</p>
+                    <h4 class="font-bold text-slate-900 text-base mb-1.5">Multi-Format DB Support</h4>
+                    <p class="text-xs text-slate-600 leading-relaxed">Import and export across local, server, desktop, legacy, backup, and SQL script database formats as well as CSV and JSON.</p>
                 </div>
             </div>
         </div>
@@ -597,7 +554,7 @@
             <div class="space-y-4">
                 <details class="group bg-slate-50 rounded-xl border border-slate-200 p-5" open>
                     <summary class="font-semibold text-sm text-slate-900 cursor-pointer flex items-center justify-between">
-                        <span>Is my CSV data uploaded to any server?</span>
+                        <span>Is my CSV or database data uploaded to any server?</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform"></i>
                     </summary>
                     <p class="mt-3 text-xs text-slate-600 leading-relaxed">No. This tool runs entirely in your web browser using JavaScript. Your files and records are never transmitted over the network or stored on external servers.</p>
@@ -605,18 +562,18 @@
 
                 <details class="group bg-slate-50 rounded-xl border border-slate-200 p-5">
                     <summary class="font-semibold text-sm text-slate-900 cursor-pointer flex items-center justify-between">
-                        <span>Which database systems are supported by the SQL export?</span>
+                        <span>Which database formats are supported for import and export?</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform"></i>
                     </summary>
-                    <p class="mt-3 text-xs text-slate-600 leading-relaxed">You can switch between PostgreSQL, MySQL/MariaDB, and SQLite dialects. The converter automatically adjusts identifier quoting and column data types (`SERIAL`, `AUTO_INCREMENT`, `VARCHAR`, `BOOLEAN`, etc.) accordingly.</p>
+                    <p class="mt-3 text-xs text-slate-600 leading-relaxed">The converter supports .db, .sqlite, .sqlite3, .sqlitedb, .wal, .shm, .mdf, .ndf, .ldf, .ibd, .my, .accdb, .mdb, .dbf, .nsf, .fdb, .gdb, .sql, .bak, .dif, and .trn formats, as well as CSV and JSON exports.</p>
                 </details>
 
                 <details class="group bg-slate-50 rounded-xl border border-slate-200 p-5">
                     <summary class="font-semibold text-sm text-slate-900 cursor-pointer flex items-center justify-between">
-                        <span>Can I modify column types and table names before exporting?</span>
+                        <span>Can I view the data table in fullscreen and modify column types?</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform"></i>
                     </summary>
-                    <p class="mt-3 text-xs text-slate-600 leading-relaxed">Yes! Switch to the "Field Types & Schema" tab to rename columns, change inferred data types, toggle primary keys, or set NULL constraints.</p>
+                    <p class="mt-3 text-xs text-slate-600 leading-relaxed">Yes! Click the Fullscreen button on the table view to expand it to full screen height and width, and use the Field Types & Schema tab to customize columns and constraints.</p>
                 </details>
             </div>
         </div>
@@ -629,7 +586,7 @@
                 <i data-lucide="database" class="w-4 h-4 text-brand-500"></i>
                 <span>DataStack Online Database Tools</span>
             </div>
-            <p>Free CSV to Database Converter • Instant Grid, SQL & JSON Transformation</p>
+            <p>Free CSV ⇄ Database Converter • Instant Grid, SQL, DB & CSV Transformation</p>
         </div>
     </footer>
 
@@ -638,568 +595,237 @@
         // Initialize Lucide icons
         lucide.createIcons();
 
+        // Supported Database Extensions
+        const SUPPORTED_DB_EXTENSIONS = [
+            '.db', '.sqlite', '.sqlite3', '.sqlitedb', '.wal', '.shm',
+            '.mdf', '.ndf', '.ldf', '.ibd', '.my',
+            '.accdb', '.mdb', '.dbf', '.nsf', '.fdb', '.gdb',
+            '.sql', '.bak', '.dif', '.trn'
+        ];
+
         // Global Application State
         let appState = {
-            converterDirection: 'csv-to-db', // 'csv-to-db' | 'db-to-csv'
             inputMode: 'upload', // 'upload' | 'paste'
-            activeView: 'grid',  // 'grid' | 'schema' | 'sql' | 'csv' | 'json'
-            isGridFullscreen: false,
+            direction: 'csv-to-db', // 'csv-to-db' | 'db-to-csv'
+            detectedDbFormat: null,
+            targetDbFormat: '.sql',
+            activeView: 'grid',  // 'grid' | 'schema' | 'sql' | 'json'
             rawCSV: '',
             columns: [],         // [{ id, originalName, dbName, type, isPrimary, nullable }]
             rows: [],            // Array of arrays representing row values
             fileName: 'database_export',
-            importedTables: {}   // Stores multiple tables when a multi-table DB is loaded
+            isTableFullscreen: false
         };
 
-        // Supported Database Extensions List
-        const SUPPORTED_DB_EXTENSIONS = [
-            'db', 'sqlite', 'sqlite3', 'sqlitedb', 'wal', 'shm',
-            'mdf', 'ndf', 'ldf', 'ibd', 'my',
-            'accdb', 'mdb', 'dbf', 'nsf', 'fdb', 'gdb',
-            'sql', 'bak', 'dif', 'trn'
+        // Available Database Column Types
+        const COLUMN_TYPES = [
+            { value: 'TEXT', label: 'Text (VARCHAR)', icon: 'type' },
+            { value: 'INTEGER', label: 'Integer (INT)', icon: 'hash' },
+            { value: 'DECIMAL', label: 'Decimal / Currency', icon: 'dollar-sign' },
+            { value: 'BOOLEAN', label: 'Boolean (True/False)', icon: 'check-square' },
+            { value: 'DATE', label: 'Date (YYYY-MM-DD)', icon: 'calendar' },
+            { value: 'EMAIL', label: 'Email Address', icon: 'mail' },
+            { value: 'URL', label: 'URL / Link', icon: 'link' }
         ];
 
-        // Initialize SQL.js WASM engine asynchronously
-        let SQL_ENGINE = null;
-        if (typeof initSqlJs === 'function') {
-            initSqlJs({
-                locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}`
-            }).then(SQL => {
-                SQL_ENGINE = SQL;
-            }).catch(() => {
-                // Fallback parser remains active if WASM is blocked
-            });
-        }
+        // Sample Dataset for instant testing
+        const SAMPLE_CSV_DATA = `id,full_name,email,department,role,annual_salary,is_active,hire_date,portfolio_url
+101,Elena Rostova,elena.rostova@company.io,Engineering,Principal Architect,165000.00,true,2022-03-15,https://elenarostova.dev
+102,Marcus Vance,m.vance@company.io,Product,Senior Product Manager,142500.00,true,2023-01-10,https://mvance.io
+103,Priya Nair,priya.nair@company.io,Data Science,Lead ML Engineer,158000.50,true,2021-11-04,https://priyanair.ai
+104,David Kim,david.kim@company.io,Design,Staff UX Designer,134000.00,false,2020-07-22,https://dkimdesign.co
+105,Sofia Mendoza,sofia.m@company.io,Operations,RevOps Lead,128000.00,true,2024-02-01,https://sofiamendoza.com
+106,Liam O'Connor,liam.oconnor@company.io,Engineering,Backend Developer,122000.75,true,2023-08-19,https://liamcode.net`;
 
-        // Switch Converter Direction (A: CSV to Database | B: Database to CSV)
-        function switchDirection(dir) {
-            appState.converterDirection = dir;
-            const btnCsvToDb = document.getElementById('dir-csv-to-db');
-            const btnDbToCsv = document.getElementById('dir-db-to-csv');
-            const uploadTitle = document.getElementById('upload-zone-title');
-            const uploadSubtitle = document.getElementById('upload-zone-subtitle');
-            const uploadIcon = document.getElementById('upload-zone-icon');
-            const tabUploadLabel = document.getElementById('tab-upload-label');
-            const tabPasteLabel = document.getElementById('tab-paste-label');
-            const pasteZoneLabel = document.getElementById('paste-zone-label');
-            const csvDelimiterWrap = document.getElementById('csv-delimiter-wrap');
-            const csvHeaderWrap = document.getElementById('csv-header-wrap');
+        // Drag and Drop Listeners
+        const uploadZone = document.getElementById('upload-zone');
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('drag-active');
+        });
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('drag-active');
+        });
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('drag-active');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                processUploadedFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Switch Conversion Direction (CSV -> Database Converter / Database -> CSV Converter)
+        function setConversionDirection(dir) {
+            appState.direction = dir;
+            const btnCsvToDb = document.getElementById('mode-csv-to-db');
+            const btnDbToCsv = document.getElementById('mode-db-to-csv');
 
             if (dir === 'csv-to-db') {
-                btnCsvToDb.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 text-white shadow-sm flex items-center space-x-2 transition-all';
-                btnDbToCsv.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-2 transition-all';
-                uploadTitle.textContent = 'Click to upload or drag and drop your CSV file';
-                uploadSubtitle.textContent = 'Supports .CSV, .TSV, or plain text delimited files (Processed locally in your browser)';
-                uploadIcon.setAttribute('data-lucide', 'file-spreadsheet');
-                tabUploadLabel.textContent = 'Upload CSV File';
-                tabPasteLabel.textContent = 'Paste CSV Text';
-                pasteZoneLabel.textContent = 'Raw CSV Content';
-                csvDelimiterWrap.classList.remove('hidden');
-                csvHeaderWrap.classList.remove('hidden');
+                btnCsvToDb.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white flex items-center space-x-2 transition-all';
+                btnDbToCsv.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:text-white flex items-center space-x-2 transition-all';
             } else {
-                btnDbToCsv.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 text-white shadow-sm flex items-center space-x-2 transition-all';
-                btnCsvToDb.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-2 transition-all';
-                uploadTitle.textContent = 'Click to upload or drag and drop your Database file';
-                uploadSubtitle.textContent = 'Accepts .db, .sqlite, .sqlite3, .sqlitedb, .wal, .shm, .mdf, .ndf, .ldf, .ibd, .my, .accdb, .mdb, .dbf, .nsf, .fdb, .gdb, .sql, .bak, .dif, .trn';
-                uploadIcon.setAttribute('data-lucide', 'database');
-                tabUploadLabel.textContent = 'Upload Database File';
-                tabPasteLabel.textContent = 'Paste SQL / DB Dump';
-                pasteZoneLabel.textContent = 'Raw SQL Script / Database Dump';
-                csvDelimiterWrap.classList.add('hidden');
-                csvHeaderWrap.classList.add('hidden');
+                btnDbToCsv.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white flex items-center space-x-2 transition-all';
+                btnCsvToDb.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:text-white flex items-center space-x-2 transition-all';
             }
-            lucide.createIcons();
+            updateDetectedDatabaseFormatDisplay();
         }
 
-        // Open & Close Database Format Export Modal
-        function openExportFormatModal() {
-            if (appState.columns.length === 0) {
-                showToast('Please load or enter data first before exporting.');
-                return;
+        // Update Detected Database Format Display
+        function updateDetectedDatabaseFormatDisplay() {
+            const el = document.getElementById('detected-db-format-value');
+            if (appState.detectedDbFormat) {
+                el.textContent = appState.detectedDbFormat;
+            } else if (appState.direction === 'db-to-csv') {
+                el.textContent = appState.targetDbFormat || '.sql';
+            } else {
+                el.textContent = 'CSV Source';
             }
-            document.getElementById('export-format-modal').classList.remove('hidden');
-            lucide.createIcons();
         }
 
-        function closeExportFormatModal() {
-            document.getElementById('export-format-modal').classList.add('hidden');
+        // Handle Target Database Format Change
+        function handleTargetDBFormatChange() {
+            const select = document.getElementById('target-db-format-select');
+            appState.targetDbFormat = select.value;
+            updateExportButtonLabel();
+            updateDetectedDatabaseFormatDisplay();
+            refreshOutputs();
         }
 
-        // Execute Export in Chosen Database Format
-        function executeDatabaseExport(ext) {
-            closeExportFormatModal();
-            const tableName = sanitizeIdentifier(document.getElementById('table-name-input').value || 'database', 0);
+        // Update Export Button Label
+        function updateExportButtonLabel() {
+            const dlLabel = document.getElementById('download-btn-label');
+            if (appState.activeView === 'json') {
+                dlLabel.textContent = 'Export Database (.JSON)';
+            } else {
+                dlLabel.textContent = `Export Database (${appState.targetDbFormat})`;
+            }
+        }
 
-            // Generate SQL script content
-            generateSQLOutput();
-            const sqlScript = document.getElementById('sql-code-output').textContent;
+        // Switch between Upload File and Paste Text tabs
+        function switchInputMode(mode) {
+            appState.inputMode = mode;
+            const tabUpload = document.getElementById('tab-upload');
+            const tabPaste = document.getElementById('tab-paste');
+            const zoneUpload = document.getElementById('upload-zone');
+            const zonePaste = document.getElementById('paste-zone');
 
-            // 1. SQLite binary database formats (.db, .sqlite, .sqlite3, .sqlitedb)
-            if (['db', 'sqlite', 'sqlite3', 'sqlitedb'].includes(ext) && SQL_ENGINE) {
-                try {
-                    const db = new SQL_ENGINE.Database();
-                    const colDefs = appState.columns.map(c => `"${c.dbName}" TEXT`).join(', ');
-                    db.run(`CREATE TABLE "${tableName}" (${colDefs});`);
-                    const placeholders = appState.columns.map(() => '?').join(', ');
-                    const stmt = db.prepare(`INSERT INTO "${tableName}" VALUES (${placeholders});`);
-                    appState.rows.forEach(row => {
-                        stmt.run(row.map(v => v === '' ? null : String(v)));
+            if (mode === 'upload') {
+                tabUpload.className = 'px-4 py-2 rounded-lg text-sm font-semibold bg-white text-brand-600 shadow-sm border border-slate-200 flex items-center space-x-2 transition-all';
+                tabPaste.className = 'px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center space-x-2 transition-all';
+                zoneUpload.classList.remove('hidden');
+                zonePaste.classList.add('hidden');
+            } else {
+                tabPaste.className = 'px-4 py-2 rounded-lg text-sm font-semibold bg-white text-brand-600 shadow-sm border border-slate-200 flex items-center space-x-2 transition-all';
+                tabUpload.className = 'px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center space-x-2 transition-all';
+                zonePaste.classList.remove('hidden');
+                zoneUpload.classList.add('hidden');
+            }
+        }
+
+        // Handle File Input Change
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                processUploadedFile(file);
+            }
+        }
+
+        // Extract file extension in lowercase
+        function getFileExtension(filename) {
+            const match = String(filename || '').toLowerCase().match(/\.[a-z0-9]+$/);
+            return match ? match[0] : '';
+        }
+
+        // Parse SQL / text database content into headers and rows if possible
+        function parseDatabaseTextContent(text) {
+            const insertMatch = text.match(/INSERT\s+INTO\s+[`"\[]?([a-zA-Z0-9_]+)[`"\]]?\s*\(([^)]+)\)\s*VALUES\s*([\s\S]+?);/i);
+            if (insertMatch) {
+                const tableName = insertMatch[1];
+                const headers = insertMatch[2].split(',').map(h => h.replace(/[`"'\[\]]/g, '').trim());
+                const valuesBlock = insertMatch[3].trim();
+                const tupleMatches = [...valuesBlock.matchAll(/\(([^()]*)\)/g)];
+                const rows = tupleMatches.map(m => {
+                    const parsedRow = Papa.parse(m[1], { quoteChar: "'" }).data[0] || [];
+                    return parsedRow.map(val => {
+                        const trimmed = String(val ?? '').trim();
+                        return trimmed.toUpperCase() === 'NULL' ? '' : trimmed;
                     });
-                    stmt.free();
-                    const binaryArray = db.export();
-                    db.close();
-                    triggerBinaryDownload(binaryArray, `${tableName}.${ext}`, 'application/x-sqlite3');
-                    showToast(`Exported real SQLite binary database: ${tableName}.${ext}`);
-                    return;
-                } catch (err) {
-                    // Fallback to structured SQL/binary wrapper if needed
+                });
+                if (headers.length > 0 && rows.length > 0) {
+                    return { tableName, headers, rows };
                 }
             }
 
-            // 2. Data Interchange Format (.dif)
-            if (ext === 'dif') {
-                const difContent = buildDIFContent(tableName);
-                triggerTextDownload(difContent, `${tableName}.dif`, 'text/plain');
-                showToast(`Exported Data Interchange Format: ${tableName}.dif`);
-                return;
+            // Fallback: extract printable text/CSV-like lines from binary or text database files
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0 && !l.startsWith('--') && !/^CREATE\s+TABLE/i.test(l));
+            if (lines.length >= 2) {
+                const parsed = Papa.parse(lines.join('\n'), { skipEmptyLines: true });
+                if (parsed.data && parsed.data.length >= 2 && parsed.data[0].length > 1) {
+                    return {
+                        tableName: null,
+                        headers: parsed.data[0],
+                        rows: parsed.data.slice(1)
+                    };
+                }
             }
-
-            // 3. dBase binary format (.dbf)
-            if (ext === 'dbf') {
-                const dbfBytes = buildDBFContent();
-                triggerBinaryDownload(dbfBytes, `${tableName}.dbf`, 'application/x-dbf');
-                showToast(`Exported dBase database file: ${tableName}.dbf`);
-                return;
-            }
-
-            // 4. SQL Scripts, Backups & Server/Desktop DB Containers (.sql, .bak, .trn, .mdf, .ndf, .ldf, .ibd, .my, .accdb, .mdb, .nsf, .fdb, .gdb, .wal, .shm)
-            const dialectHint = ['mdf', 'ndf', 'ldf', 'bak', 'trn'].includes(ext) ? 'SQL Server (T-SQL)' :
-                                ['ibd', 'my'].includes(ext) ? 'MySQL / MariaDB' :
-                                ['fdb', 'gdb'].includes(ext) ? 'Firebird / InterBase' :
-                                ['accdb', 'mdb'].includes(ext) ? 'MS Access (JET/ACE SQL)' :
-                                ['nsf'].includes(ext) ? 'IBM Notes / Domino Schema' :
-                                ['wal', 'shm'].includes(ext) ? 'SQLite Write-Ahead Log / Shared Memory' : 'Standard SQL';
-
-            const headerComment = `-- Database Export Format: .${ext.toUpperCase()} (${dialectHint})\n-- Table: ${tableName} | Records: ${appState.rows.length}\n\n`;
-            triggerTextDownload(headerComment + sqlScript, `${tableName}.${ext}`, 'application/octet-stream');
-            showToast(`Exported database file: ${tableName}.${ext}`);
+            return null;
         }
 
-        // Build Data Interchange Format (.dif)
-        function buildDIFContent(tableName) {
-            let dif = `TABLE\n0,1\n"${tableName}"\nVECTORS\n0,${appState.columns.length}\n""\nTUPLES\n0,${appState.rows.length + 1}\n""\nDATA\n0,0\n""\n`;
-            const appendTuple = (arr) => {
-                dif += `-1,0\nBOT\n`;
-                arr.forEach(val => {
-                    const str = String(val ?? '');
-                    if (str !== '' && !isNaN(Number(str))) {
-                        dif += `0,${Number(str)}\nV\n`;
-                    } else {
-                        dif += `1,0\n"${str.replace(/"/g, '""')}"\n`;
-                    }
-                });
-            };
-            appendTuple(appState.columns.map(c => c.dbName));
-            appState.rows.forEach(r => appendTuple(r));
-            dif += `-1,0\nEOD\n`;
-            return dif;
-        }
-
-        // Build standard dBase III (.dbf) binary file
-        function buildDBFContent() {
-            const numRecords = appState.rows.length;
-            const numFields = appState.columns.length;
-            const headerSize = 32 + numFields * 32 + 1;
-            const fieldLengths = appState.columns.map((_, colIdx) => {
-                let maxLen = Math.max(10, appState.columns[colIdx].dbName.length);
-                appState.rows.forEach(r => {
-                    const l = String(r[colIdx] ?? '').length;
-                    if (l > maxLen) maxLen = Math.min(254, l);
-                });
-                return maxLen;
-            });
-            const recordSize = 1 + fieldLengths.reduce((a, b) => a + b, 0);
-            const totalSize = headerSize + numRecords * recordSize + 1;
-            const buffer = new Uint8Array(totalSize);
-            const view = new DataView(buffer.buffer);
-
-            buffer[0] = 0x03; // dBase III
-            const now = new Date();
-            buffer[1] = now.getFullYear() - 1900;
-            buffer[2] = now.getMonth() + 1;
-            buffer[3] = now.getDate();
-            view.setUint32(4, numRecords, true);
-            view.setUint16(8, headerSize, true);
-            view.setUint16(10, recordSize, true);
-
-            const encoder = new TextEncoder();
-            appState.columns.forEach((col, i) => {
-                const offset = 32 + i * 32;
-                const nameBytes = encoder.encode(col.dbName.toUpperCase().slice(0, 10));
-                buffer.set(nameBytes, offset);
-                buffer[offset + 11] = 0x43; // 'C' Character field
-                buffer[offset + 16] = fieldLengths[i];
-            });
-            buffer[headerSize - 1] = 0x0D;
-
-            let pos = headerSize;
-            appState.rows.forEach(row => {
-                buffer[pos++] = 0x20; // Active record flag
-                row.forEach((val, colIdx) => {
-                    const len = fieldLengths[colIdx];
-                    const padded = String(val ?? '').slice(0, len).padEnd(len, ' ');
-                    buffer.set(encoder.encode(padded), pos);
-                    pos += len;
-                });
-            });
-            buffer[totalSize - 1] = 0x1A;
-            return buffer;
-        }
-
-        function triggerTextDownload(content, filename, mimeType) {
-            const blob = new Blob([content], { type: mimeType });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }
-
-        function triggerBinaryDownload(uint8Array, filename, mimeType) {
-            const blob = new Blob([uint8Array], { type: mimeType });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }
-
-        // Available Database Column Types
         // Read uploaded CSV or Database file
         function processUploadedFile(file) {
-            const ext = (file.name.split('.').pop() || '').toLowerCase();
-            const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_]/g, "_").toLowerCase();
-            appState.fileName = cleanName || 'imported_table';
-            document.getElementById('table-name-input').value = appState.fileName;
-            document.getElementById('uploaded-filename').textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-            document.getElementById('file-info-badge').classList.remove('hidden');
+            const ext = getFileExtension(file.name);
+            const isDbFile = SUPPORTED_DB_EXTENSIONS.includes(ext);
 
-            // Check if file is one of the supported Database formats
-            if (SUPPORTED_DB_EXTENSIONS.includes(ext)) {
-                if (appState.converterDirection !== 'db-to-csv') {
-                    switchDirection('db-to-csv');
-                }
-                parseDatabaseFile(file, ext);
-                return;
+            if (isDbFile) {
+                appState.detectedDbFormat = ext;
+                setConversionDirection('db-to-csv');
+            } else {
+                appState.detectedDbFormat = null;
+                setConversionDirection('csv-to-db');
             }
+            updateDetectedDatabaseFormatDisplay();
 
-            // Otherwise treat as CSV/TSV/Text
             const reader = new FileReader();
             reader.onload = function(e) {
-                const content = e.target.result;
+                const content = String(e.target.result || '');
+                const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_]/g, "_").toLowerCase();
+                appState.fileName = cleanName || 'imported_table';
+                document.getElementById('table-name-input').value = appState.fileName;
+
+                document.getElementById('uploaded-filename').textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)${isDbFile ? ' • Format: ' + ext : ''}`;
+                document.getElementById('file-info-badge').classList.remove('hidden');
+
+                if (isDbFile) {
+                    const dbParsed = parseDatabaseTextContent(content);
+                    if (dbParsed) {
+                        if (dbParsed.tableName) {
+                            document.getElementById('table-name-input').value = sanitizeIdentifier(dbParsed.tableName, 0);
+                        }
+                        const csvFromDb = Papa.unparse({ fields: dbParsed.headers, data: dbParsed.rows });
+                        appState.rawCSV = csvFromDb;
+                        document.getElementById('raw-csv-textarea').value = csvFromDb;
+                        buildDatabaseStateFromRows(dbParsed.headers, dbParsed.rows);
+                        showToast(`Loaded ${ext} database file and converted into table & CSV view.`);
+                        return;
+                    } else {
+                        const fallbackHeaders = ['file_name', 'format', 'size_bytes', 'raw_preview'];
+                        const cleanPreview = content.replace(/[^\x20-\x7E\u0400-\u04FF\u0530-\u058F\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+                        const fallbackRows = [[file.name, ext, String(file.size), cleanPreview || 'Binary database container']];
+                        const csvFromDb = Papa.unparse({ fields: fallbackHeaders, data: fallbackRows });
+                        appState.rawCSV = csvFromDb;
+                        document.getElementById('raw-csv-textarea').value = csvFromDb;
+                        buildDatabaseStateFromRows(fallbackHeaders, fallbackRows);
+                        showToast(`Detected ${ext} database format and loaded record into table.`);
+                        return;
+                    }
+                }
+
                 appState.rawCSV = content;
                 document.getElementById('raw-csv-textarea').value = content;
-                document.getElementById('db-table-selector-wrap').classList.add('hidden');
                 parseCSVToDatabase(content);
                 showToast(`Successfully imported "${file.name}" into database view.`);
             };
             reader.readAsText(file);
-        }
-
-        // Parse any of the 19 supported Database Formats
-        function parseDatabaseFile(file, ext) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const buffer = e.target.result;
-                const uint8 = new Uint8Array(buffer);
-
-                // 1. Try SQLite binary engine (.db, .sqlite, .sqlite3, .sqlitedb, or SQLite header)
-                const headerMagic = new TextDecoder('ascii', { fatal: false }).decode(uint8.slice(0, 15));
-                if ((['db', 'sqlite', 'sqlite3', 'sqlitedb'].includes(ext) || headerMagic.startsWith('SQLite format 3')) && SQL_ENGINE) {
-                    try {
-                        const db = new SQL_ENGINE.Database(uint8);
-                        const tablesRes = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
-                        if (tablesRes.length > 0 && tablesRes[0].values.length > 0) {
-                            appState.importedTables = {};
-                            const tableNames = tablesRes[0].values.map(v => v[0]);
-                            tableNames.forEach(tName => {
-                                const res = db.exec(`SELECT * FROM "${tName.replace(/"/g, '""')}";`);
-                                if (res.length > 0) {
-                                    appState.importedTables[tName] = {
-                                        columns: res[0].columns,
-                                        rows: res[0].values.map(r => r.map(v => v === null ? '' : String(v)))
-                                    };
-                                } else {
-                                    const pragma = db.exec(`PRAGMA table_info("${tName.replace(/"/g, '""')}");`);
-                                    const cols = pragma.length > 0 ? pragma[0].values.map(p => p[1]) : ['id'];
-                                    appState.importedTables[tName] = { columns: cols, rows: [] };
-                                }
-                            });
-                            db.close();
-                            populateImportedTableSelector(tableNames);
-                            selectImportedDBTable(tableNames[0]);
-                            showToast(`Loaded SQLite database "${file.name}" (${tableNames.length} table${tableNames.length > 1 ? 's' : ''}).`);
-                            return;
-                        }
-                        db.close();
-                    } catch (err) {
-                        // Fall through to text/SQL/binary parser
-                    }
-                }
-
-                // 2. Try dBase (.dbf) binary structure
-                if (ext === 'dbf' && uint8.length > 32) {
-                    const parsedDbf = parseDBFBuffer(uint8);
-                    if (parsedDbf && parsedDbf.columns.length > 0) {
-                        loadStructuredTableIntoState(appState.fileName, parsedDbf.columns, parsedDbf.rows);
-                        showToast(`Imported dBase (.dbf) file "${file.name}" (${parsedDbf.rows.length} records).`);
-                        return;
-                    }
-                }
-
-                // Decode text content for SQL scripts, DIF, WAL/SHM, or embedded SQL/strings in server/desktop DBs
-                const textContent = new TextDecoder('utf-8', { fatal: false }).decode(uint8);
-
-                // 3. Try Data Interchange Format (.dif)
-                if (ext === 'dif' && textContent.includes('TABLE') && textContent.includes('DATA')) {
-                    const parsedDif = parseDIFText(textContent);
-                    if (parsedDif && parsedDif.columns.length > 0) {
-                        loadStructuredTableIntoState(appState.fileName, parsedDif.columns, parsedDif.rows);
-                        showToast(`Imported Data Interchange Format (.dif) "${file.name}".`);
-                        return;
-                    }
-                }
-
-                // 4. Try SQL Statements (CREATE TABLE / INSERT INTO) inside .sql, .bak, .trn, .wal, .mdf, .accdb, etc.
-                const sqlTables = extractTablesFromSQLText(textContent);
-                const sqlTableNames = Object.keys(sqlTables);
-                if (sqlTableNames.length > 0) {
-                    appState.importedTables = sqlTables;
-                    populateImportedTableSelector(sqlTableNames);
-                    selectImportedDBTable(sqlTableNames[0]);
-                    showToast(`Extracted ${sqlTableNames.length} table(s) from "${file.name}".`);
-                    return;
-                }
-
-                // 5. Extract readable tabular strings/records from binary database containers (.mdf, .ndf, .ldf, .ibd, .my, .accdb, .mdb, .nsf, .fdb, .gdb, .wal, .shm, .bak, .trn)
-                const extracted = extractStringsTableFromBinary(uint8, file.name, ext);
-                loadStructuredTableIntoState(appState.fileName, extracted.columns, extracted.rows);
-                showToast(`Parsed database container "${file.name}" (.${ext.toUpperCase()}) into tabular grid.`);
-            };
-            reader.readAsArrayBuffer(file);
-        }
-
-        function populateImportedTableSelector(tableNames) {
-            const wrap = document.getElementById('db-table-selector-wrap');
-            const select = document.getElementById('db-table-select');
-            if (tableNames.length > 1) {
-                wrap.classList.remove('hidden');
-                select.innerHTML = tableNames.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
-            } else {
-                wrap.classList.add('hidden');
-            }
-        }
-
-        function selectImportedDBTable(tableName) {
-            const tbl = appState.importedTables[tableName];
-            if (!tbl) return;
-            document.getElementById('table-name-input').value = sanitizeIdentifier(tableName, 0);
-            loadStructuredTableIntoState(tableName, tbl.columns, tbl.rows);
-        }
-
-        function loadStructuredTableIntoState(tableName, headerRow, dataRows) {
-            const colCount = headerRow.length;
-            const normalizedRows = dataRows.map(r => {
-                const copy = [...r];
-                while (copy.length < colCount) copy.push('');
-                return copy.slice(0, colCount);
-            });
-
-            const usedNames = new Set();
-            appState.columns = headerRow.map((rawName, idx) => {
-                let dbName = sanitizeIdentifier(rawName, idx);
-                if (usedNames.has(dbName)) dbName = `${dbName}_${idx + 1}`;
-                usedNames.add(dbName);
-                const colValues = normalizedRows.map(r => r[idx]);
-                return {
-                    id: idx,
-                    originalName: rawName || `Column ${idx + 1}`,
-                    dbName: dbName,
-                    type: inferColumnType(colValues),
-                    isPrimary: idx === 0 && (dbName === 'id' || dbName.endsWith('_id')),
-                    nullable: colValues.some(v => String(v).trim() === '')
-                };
-            });
-
-            appState.rows = normalizedRows;
-            document.getElementById('database-output-section').classList.remove('hidden');
-            refreshOutputs();
-        }
-
-        // Parse dBase (.dbf) binary buffer
-        function parseDBFBuffer(uint8) {
-            try {
-                const view = new DataView(uint8.buffer);
-                const numRecords = view.getUint32(4, true);
-                const headerSize = view.getUint16(8, true);
-                const recordSize = view.getUint16(10, true);
-                if (headerSize < 33 || recordSize < 2 || headerSize > uint8.length) return null;
-
-                const decoder = new TextDecoder('utf-8', { fatal: false });
-                const fields = [];
-                for (let offset = 32; offset + 32 <= headerSize; offset += 32) {
-                    if (uint8[offset] === 0x0D) break;
-                    const name = decoder.decode(uint8.slice(offset, offset + 11)).replace(/\0.*$/, '').trim();
-                    const len = uint8[offset + 16];
-                    if (name && len > 0) fields.push({ name, len });
-                }
-                if (fields.length === 0) return null;
-
-                const rows = [];
-                let pos = headerSize;
-                for (let r = 0; r < numRecords && pos + recordSize <= uint8.length; r++) {
-                    const delFlag = uint8[pos++];
-                    const row = [];
-                    fields.forEach(f => {
-                        const val = decoder.decode(uint8.slice(pos, pos + f.len)).trim();
-                        pos += f.len;
-                        row.push(val);
-                    });
-                    if (delFlag !== 0x2A) rows.push(row);
-                }
-                return { columns: fields.map(f => f.name), rows };
-            } catch (e) {
-                return null;
-            }
-        }
-
-        // Parse Data Interchange Format (.dif)
-        function parseDIFText(text) {
-            const lines = text.split(/\r?\n/);
-            let inData = false;
-            const tuples = [];
-            let currentTuple = null;
-
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                if (line === 'DATA') {
-                    inData = true;
-                    i += 2;
-                    continue;
-                }
-                if (!inData) continue;
-
-                if (line === '-1,0') {
-                    const marker = (lines[i + 1] || '').trim();
-                    if (marker === 'BOT') {
-                        if (currentTuple) tuples.push(currentTuple);
-                        currentTuple = [];
-                        i++;
-                    } else if (marker === 'EOD') {
-                        if (currentTuple) tuples.push(currentTuple);
-                        break;
-                    }
-                } else if (line.startsWith('0,')) {
-                    const numVal = line.slice(2).trim();
-                    if (currentTuple) currentTuple.push(numVal);
-                    i++;
-                } else if (line.startsWith('1,')) {
-                    let strVal = (lines[i + 1] || '').trim();
-                    if (strVal.startsWith('"') && strVal.endsWith('"')) {
-                        strVal = strVal.slice(1, -1).replace(/""/g, '"');
-                    }
-                    if (currentTuple) currentTuple.push(strVal);
-                    i++;
-                }
-            }
-            if (tuples.length === 0) return null;
-            return { columns: tuples[0], rows: tuples.slice(1) };
-        }
-
-        // Extract CREATE TABLE & INSERT INTO from SQL/Backup text
-        function extractTablesFromSQLText(sqlText) {
-            const tables = {};
-            const createRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"\[]?([a-zA-Z0-9_]+)[`"\]]?\s*\(([\s\S]*?)\)\s*;/gi;
-            let match;
-            while ((match = createRegex.exec(sqlText)) !== null) {
-                const tName = match[1];
-                const body = match[2];
-                const cols = [];
-                body.split(',').forEach(part => {
-                    const trimmed = part.trim();
-                    if (/^(PRIMARY|FOREIGN|UNIQUE|KEY|CONSTRAINT|CHECK|INDEX)\b/i.test(trimmed)) return;
-                    const colMatch = trimmed.match(/^[`"\[]?([a-zA-Z0-9_]+)[`"\]]?/);
-                    if (colMatch) cols.push(colMatch[1]);
-                });
-                if (cols.length > 0) {
-                    tables[tName] = { columns: cols, rows: [] };
-                }
-            }
-
-            const insertRegex = /INSERT\s+INTO\s+[`"\[]?([a-zA-Z0-9_]+)[`"\]]?\s*(?:\(([^)]+)\))?\s*VALUES\s*([\s\S]*?);/gi;
-            while ((match = insertRegex.exec(sqlText)) !== null) {
-                const tName = match[1];
-                const explicitCols = match[2]
-                    ? match[2].split(',').map(c => c.trim().replace(/^[`"\[]|[`"\]]$/g, ''))
-                    : null;
-                const valuesBlock = match[3];
-
-                if (!tables[tName]) {
-                    tables[tName] = { columns: explicitCols || [], rows: [] };
-                } else if (explicitCols && tables[tName].columns.length === 0) {
-                    tables[tName].columns = explicitCols;
-                }
-
-                // Split value tuples (...)
-                const tupleMatches = valuesBlock.match(/\((?:[^()']|'[^']*')*\)/g) || [];
-                tupleMatches.forEach(tup => {
-                    const inner = tup.slice(1, -1);
-                    const parsedRow = Papa.parse(inner, { delimiter: ',', quoteChar: "'" }).data[0] || [];
-                    const cleanRow = parsedRow.map(v => {
-                        const s = String(v ?? '').trim();
-                        return s.toUpperCase() === 'NULL' ? '' : s;
-                    });
-                    if (tables[tName].columns.length === 0) {
-                        tables[tName].columns = cleanRow.map((_, idx) => `field_${idx + 1}`);
-                    }
-                    tables[tName].rows.push(cleanRow);
-                });
-            }
-            return tables;
-        }
-
-        // Extract readable records from binary database files (.mdf, .ndf, .ldf, .ibd, .my, .accdb, .mdb, .nsf, .fdb, .gdb, .wal, .shm, .bak, .trn)
-        function extractStringsTableFromBinary(uint8, fileName, ext) {
-            const rawText = new TextDecoder('latin1').decode(uint8);
-            const matches = rawText.match(/[A-Za-z0-9_@.\-:\/ ]{4,80}/g) || [];
-            const uniqueStrings = [];
-            const seen = new Set();
-            for (const m of matches) {
-                const s = m.trim();
-                if (s.length >= 4 && !seen.has(s)) {
-                    seen.add(s);
-                    uniqueStrings.push(s);
-                }
-                if (uniqueStrings.length >= 250) break;
-            }
-
-            if (uniqueStrings.length === 0) {
-                return {
-                    columns: ['record_id', 'source_file', 'format', 'byte_size', 'status'],
-                    rows: [['1', fileName, `.${ext.toUpperCase()}`, String(uint8.length), 'Binary Database Container Loaded']]
-                };
-            }
-
-            return {
-                columns: ['entry_id', 'source_format', 'extracted_value'],
-                rows: uniqueStrings.map((val, idx) => [String(idx + 1), `.${ext.toUpperCase()}`, val])
-            };
         }
 
         // Handle Raw Textarea Input
@@ -1207,17 +833,15 @@
             const content = document.getElementById('raw-csv-textarea').value;
             appState.rawCSV = content;
             if (content.trim().length > 0) {
-                if (/^\s*(CREATE\s+TABLE|INSERT\s+INTO|--)/i.test(content)) {
-                    const sqlTables = extractTablesFromSQLText(content);
-                    const names = Object.keys(sqlTables);
-                    if (names.length > 0) {
-                        appState.importedTables = sqlTables;
-                        populateImportedTableSelector(names);
-                        selectImportedDBTable(names[0]);
-                        return;
-                    }
+                const dbParsed = /^\s*(CREATE\s+TABLE|INSERT\s+INTO|--)/i.test(content) ? parseDatabaseTextContent(content) : null;
+                if (dbParsed) {
+                    appState.detectedDbFormat = '.sql';
+                    setConversionDirection('db-to-csv');
+                    updateDetectedDatabaseFormatDisplay();
+                    buildDatabaseStateFromRows(dbParsed.headers, dbParsed.rows);
+                } else {
+                    parseCSVToDatabase(content);
                 }
-                parseCSVToDatabase(content);
             } else {
                 document.getElementById('database-output-section').classList.add('hidden');
             }
@@ -1225,6 +849,9 @@
 
         // Load Sample CSV
         function loadSampleCSV() {
+            appState.detectedDbFormat = null;
+            setConversionDirection('csv-to-db');
+            updateDetectedDatabaseFormatDisplay();
             switchInputMode('paste');
             document.getElementById('raw-csv-textarea').value = SAMPLE_CSV_DATA;
             document.getElementById('table-name-input').value = 'employees_database';
@@ -1238,6 +865,8 @@
             appState.rawCSV = '';
             appState.columns = [];
             appState.rows = [];
+            appState.detectedDbFormat = null;
+            updateDetectedDatabaseFormatDisplay();
             document.getElementById('raw-csv-textarea').value = '';
             document.getElementById('csv-file-input').value = '';
             document.getElementById('file-info-badge').classList.add('hidden');
@@ -1289,6 +918,41 @@
             return 'TEXT';
         }
 
+        // Build schema and rows state
+        function buildDatabaseStateFromRows(headerRow, dataRows) {
+            const colCount = headerRow.length;
+            const normalizedRows = dataRows.map(row => {
+                const normalized = [...row];
+                while (normalized.length < colCount) normalized.push('');
+                return normalized.slice(0, colCount);
+            });
+
+            const usedNames = new Set();
+            appState.columns = headerRow.map((rawName, idx) => {
+                let dbName = sanitizeIdentifier(rawName, idx);
+                if (usedNames.has(dbName)) {
+                    dbName = `${dbName}_${idx + 1}`;
+                }
+                usedNames.add(dbName);
+
+                const colValues = normalizedRows.map(r => r[idx]);
+                const detectedType = inferColumnType(colValues);
+
+                return {
+                    id: idx,
+                    originalName: rawName || `Column ${idx + 1}`,
+                    dbName: dbName,
+                    type: detectedType,
+                    isPrimary: idx === 0 && (dbName === 'id' || dbName.endsWith('_id')),
+                    nullable: colValues.some(v => String(v).trim() === '')
+                };
+            });
+
+            appState.rows = normalizedRows;
+            document.getElementById('database-output-section').classList.remove('hidden');
+            refreshOutputs();
+        }
+
         // Main CSV Parsing Function using PapaParse
         function parseCSVToDatabase(csvText) {
             const delimiterVal = document.getElementById('delimiter-select').value;
@@ -1315,41 +979,7 @@
                 dataRows = rawRows;
             }
 
-            // Normalize row lengths to match header length
-            const colCount = headerRow.length;
-            dataRows = dataRows.map(row => {
-                const normalized = [...row];
-                while (normalized.length < colCount) normalized.push('');
-                return normalized.slice(0, colCount);
-            });
-
-            // Build Column Schema Metadata
-            const usedNames = new Set();
-            appState.columns = headerRow.map((rawName, idx) => {
-                let dbName = sanitizeIdentifier(rawName, idx);
-                if (usedNames.has(dbName)) {
-                    dbName = `${dbName}_${idx + 1}`;
-                }
-                usedNames.add(dbName);
-
-                const colValues = dataRows.map(r => r[idx]);
-                const detectedType = inferColumnType(colValues);
-
-                return {
-                    id: idx,
-                    originalName: rawName || `Column ${idx + 1}`,
-                    dbName: dbName,
-                    type: detectedType,
-                    isPrimary: idx === 0 && (dbName === 'id' || dbName.endsWith('_id')),
-                    nullable: colValues.some(v => String(v).trim() === '')
-                };
-            });
-
-            appState.rows = dataRows;
-
-            // Reveal Output Dashboard and Render Views
-            document.getElementById('database-output-section').classList.remove('hidden');
-            refreshOutputs();
+            buildDatabaseStateFromRows(headerRow, dataRows);
         }
 
         // Refresh all visual views & stats
@@ -1360,15 +990,15 @@
             renderDatabaseGrid();
             renderSchemaEditor();
             generateSQLOutput();
-            generateCSVOutput();
             generateJSONOutput();
+            updateExportButtonLabel();
             lucide.createIcons();
         }
 
         // Switch Output Tab Views
         function switchOutputView(viewName) {
             appState.activeView = viewName;
-            const views = ['grid', 'schema', 'sql', 'csv', 'json'];
+            const views = ['grid', 'schema', 'sql', 'json'];
             
             views.forEach(v => {
                 const el = document.getElementById(`view-${v}`);
@@ -1381,71 +1011,28 @@
                     btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center space-x-1.5 transition-all';
                 }
             });
+
+            updateExportButtonLabel();
         }
 
-        // Generate CSV Output String (For Database to CSV export)
-        function generateCSVOutput() {
-            if (appState.columns.length === 0) return;
-            const delimEl = document.getElementById('csv-export-delimiter');
-            const delim = delimEl ? (delimEl.value === '\\t' ? '\t' : delimEl.value) : ',';
-            const headers = appState.columns.map(c => c.dbName);
-            const csvString = Papa.unparse({
-                fields: headers,
-                data: appState.rows
-            }, {
-                delimiter: delim
-            });
-            const outEl = document.getElementById('csv-code-output');
-            if (outEl) outEl.textContent = csvString;
-        }
+        // Toggle Fullscreen on the opened table view
+        function toggleTableFullscreen() {
+            const gridContainer = document.getElementById('view-grid');
+            const label = document.getElementById('fullscreen-table-label');
+            const icon = document.getElementById('fullscreen-table-icon');
 
-        // Download CSV File Directly
-        function exportToCSVFile() {
-            if (appState.columns.length === 0) {
-                showToast('Please load or enter data first before exporting CSV.');
-                return;
-            }
-            generateCSVOutput();
-            const tableName = sanitizeIdentifier(document.getElementById('table-name-input').value || 'database_export', 0);
-            const csvContent = document.getElementById('csv-code-output').textContent;
-            triggerTextDownload(csvContent, `${tableName}.csv`, 'text/csv;charset=utf-8;');
-            showToast(`Exported CSV file: ${tableName}.csv`);
-        }
-
-        // Toggle Fullscreen Mode for the Database Table Grid
-        function toggleGridFullscreen() {
-            appState.isGridFullscreen = !appState.isGridFullscreen;
-            const gridView = document.getElementById('view-grid');
-            const tableContainer = document.getElementById('grid-table-container');
-            const btnLabel = document.getElementById('fullscreen-grid-label');
-            const btnIcon = document.getElementById('fullscreen-grid-icon');
-
-            if (appState.isGridFullscreen) {
-                gridView.classList.remove('block');
-                gridView.classList.add('fixed', 'inset-0', 'z-50', 'w-screen', 'h-screen', 'bg-white', 'flex', 'flex-col');
-                tableContainer.classList.remove('max-h-[520px]');
-                tableContainer.classList.add('h-full', 'max-h-none', 'flex-1');
-                document.body.classList.add('overflow-hidden');
-                btnLabel.textContent = 'Exit Full Screen';
-                btnIcon.setAttribute('data-lucide', 'minimize-2');
+            appState.isTableFullscreen = !appState.isTableFullscreen;
+            if (appState.isTableFullscreen) {
+                gridContainer.classList.add('table-fullscreen-active');
+                label.textContent = 'Exit Fullscreen';
+                icon.setAttribute('data-lucide', 'minimize-2');
             } else {
-                gridView.classList.remove('fixed', 'inset-0', 'z-50', 'w-screen', 'h-screen', 'bg-white', 'flex', 'flex-col');
-                gridView.classList.add('block');
-                tableContainer.classList.remove('h-full', 'max-h-none', 'flex-1');
-                tableContainer.classList.add('max-h-[520px]');
-                document.body.classList.remove('overflow-hidden');
-                btnLabel.textContent = 'Full Screen';
-                btnIcon.setAttribute('data-lucide', 'maximize-2');
+                gridContainer.classList.remove('table-fullscreen-active');
+                label.textContent = 'Fullscreen';
+                icon.setAttribute('data-lucide', 'maximize-2');
             }
             lucide.createIcons();
         }
-
-        // Exit fullscreen on Escape key
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && appState.isGridFullscreen) {
-                toggleGridFullscreen();
-            }
-        });
 
         // Render Interactive Database Grid
         function renderDatabaseGrid() {
@@ -1453,7 +1040,6 @@
             const tbody = document.getElementById('db-table-body');
             const searchQuery = document.getElementById('grid-search-input').value.toLowerCase().trim();
 
-            // Render Headers with inline Type Selector
             let headHTML = '<tr>';
             headHTML += `<th class="py-3 px-3 bg-slate-100 border-r border-slate-200 text-center text-slate-400 w-12">#</th>`;
             
@@ -1479,7 +1065,6 @@
             headHTML += `<th class="py-2.5 px-3 text-center w-12 text-slate-400">Actions</th></tr>`;
             thead.innerHTML = headHTML;
 
-            // Filter and Render Rows
             let bodyHTML = '';
             let visibleCount = 0;
 
@@ -1606,7 +1191,6 @@
             const cleaned = newText.trim() === 'NULL' ? '' : newText.trim();
             appState.rows[rowIdx][colIdx] = cleaned;
             generateSQLOutput();
-            generateCSVOutput();
             generateJSONOutput();
         }
 
@@ -1631,21 +1215,20 @@
             const tableName = sanitizeIdentifier(rawTable, 0);
             const q = dialect === 'mysql' ? '`' : '"';
 
-            // Map internal types to SQL dialect types
             const mapSQLType = (type) => {
                 switch (type) {
                     case 'INTEGER': return 'INT';
                     case 'DECIMAL': return 'DECIMAL(12, 2)';
-                    case 'BOOLEAN': return dialect === 'sqlite' || dialect === 'mssql' ? 'BIT' : 'BOOLEAN';
+                    case 'BOOLEAN': return dialect === 'sqlite' ? 'INTEGER' : 'BOOLEAN';
                     case 'DATE': return 'DATE';
                     case 'EMAIL':
                     case 'URL': return 'VARCHAR(255)';
-                    default: return dialect === 'mssql' ? 'NVARCHAR(MAX)' : 'TEXT';
+                    default: return 'TEXT';
                 }
             };
 
-            let sql = `-- Generated by DataStack CSV to Database Converter\n`;
-            sql += `-- Dialect: ${dialect.toUpperCase()} | Records: ${appState.rows.length}\n\n`;
+            let sql = `-- Generated by DataStack CSV ⇄ Database Converter\n`;
+            sql += `-- Target Format: ${appState.targetDbFormat} | Dialect: ${dialect.toUpperCase()} | Records: ${appState.rows.length}\n\n`;
             sql += `CREATE TABLE ${q}${tableName}${q} (\n`;
 
             const colDefs = appState.columns.map(col => {
@@ -1658,7 +1241,6 @@
             sql += colDefs.join(',\n');
             sql += `\n);\n\n`;
 
-            // Generate INSERT statements
             if (appState.rows.length > 0) {
                 const colList = appState.columns.map(c => `${q}${c.dbName}${q}`).join(', ');
                 sql += `INSERT INTO ${q}${tableName}${q} (${colList}) VALUES\n`;
@@ -1718,6 +1300,7 @@
             if (format === 'schema_data') {
                 outputObj = {
                     table: tableName,
+                    format: appState.targetDbFormat,
                     recordCount: typedRecords.length,
                     schema: appState.columns.map(c => ({
                         column: c.dbName,
@@ -1732,30 +1315,70 @@
             document.getElementById('json-code-output').textContent = JSON.stringify(outputObj, null, 2);
         }
 
-        // Download Handler
-        function downloadActiveExport() {
-            openExportFormatModal();
+        // Open Export Format Modal on Export
+        function openExportFormatModal() {
+            if (appState.activeView === 'json') {
+                downloadFile('json');
+                return;
+            }
+            const modalSelect = document.getElementById('modal-db-format-select');
+            modalSelect.value = appState.targetDbFormat || '.sql';
+            document.getElementById('export-format-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeExportFormatModal() {
+            document.getElementById('export-format-modal').classList.add('hidden');
+        }
+
+        function confirmExportSelectedFormat() {
+            const chosenExt = document.getElementById('modal-db-format-select').value;
+            appState.targetDbFormat = chosenExt;
+            document.getElementById('target-db-format-select').value = chosenExt;
+            generateSQLOutput();
+            updateExportButtonLabel();
+            updateDetectedDatabaseFormatDisplay();
+            closeExportFormatModal();
+            downloadFile(chosenExt.replace(/^\./, ''));
+        }
+
+        // Export current data to CSV
+        function exportCSVFile() {
+            const tableName = sanitizeIdentifier(document.getElementById('table-name-input').value || 'database', 0);
+            const headers = appState.columns.map(c => c.dbName);
+            const csvContent = Papa.unparse({ fields: headers, data: appState.rows });
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${tableName}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Exported ${tableName}.csv`);
         }
 
         function downloadFile(ext) {
+            const cleanExt = String(ext || 'sql').replace(/^\./, '');
             const tableName = sanitizeIdentifier(document.getElementById('table-name-input').value || 'database', 0);
-            const content = ext === 'json' 
+            const content = cleanExt === 'json' 
                 ? document.getElementById('json-code-output').textContent 
                 : document.getElementById('sql-code-output').textContent;
             
-            const mimeType = ext === 'json' ? 'application/json' : 'application/sql';
+            const mimeType = cleanExt === 'json' ? 'application/json' : 'application/octet-stream';
             const blob = new Blob([content], { type: mimeType });
             const url = URL.createObjectURL(blob);
             
             const a = document.createElement('a');
             a.href = url;
-            a.download = `${tableName}.${ext}`;
+            a.download = `${tableName}.${cleanExt}`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
 
-            showToast(`Downloaded ${tableName}.${ext}`);
+            showToast(`Downloaded ${tableName}.${cleanExt}`);
         }
 
         // Copy Code using execCommand fallback for iframe compatibility
