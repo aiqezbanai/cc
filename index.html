@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CSV to Database Online Converter | Free Database Tool</title>
+    <title>Converter One</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -77,58 +77,24 @@
             max-height: none !important;
             height: 100% !important;
         }
+        .dropdown-downward {
+            position: relative;
+            z-index: 30;
+        }
+        .dropdown-downward select {
+            position: relative;
+            z-index: 31;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-brand-600 selection:text-white">
 
-    <!-- Top Navigation Bar -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-sm">
-                    <i data-lucide="database" class="w-5 h-5"></i>
-                </div>
-                <span class="font-bold text-xl tracking-tight text-slate-900">DataStack <span class="text-xs font-semibold uppercase tracking-wider bg-brand-100 text-brand-700 px-2 py-0.5 rounded-full ml-1">Tools</span></span>
-            </div>
-            
-            <nav class="hidden md:flex items-center space-x-6 text-sm font-medium text-slate-600">
-                <a href="#converter-tool" class="text-brand-600 font-semibold">CSV ⇄ Database</a>
-                <a href="#how-it-works" class="hover:text-slate-900 transition-colors">How it Works</a>
-                <a href="#features" class="hover:text-slate-900 transition-colors">Features</a>
-                <a href="#faq" class="hover:text-slate-900 transition-colors">FAQ</a>
-            </nav>
-
-            <div class="flex items-center space-x-3">
-                <button onclick="loadSampleCSV()" class="text-sm font-medium text-slate-600 hover:text-brand-600 px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors">
-                    Load Sample Data
-                </button>
-                <a href="#converter-tool" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition-all">
-                    Start Converting
-                </a>
-            </div>
-        </div>
-    </header>
-
-    <!-- Hero Section -->
-    <section class="pt-12 pb-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
-        <div class="inline-flex items-center space-x-2 bg-brand-50 border border-brand-200 text-brand-700 px-3.5 py-1.5 rounded-full text-xs font-semibold mb-6">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span>Free Online Database Utility • 100% Client-Side & Secure</span>
-        </div>
-        <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight max-w-3xl mx-auto leading-tight">
-            Convert <span class="text-brand-600">CSV ⇄ Database</span> Online in Seconds
-        </h1>
-        <p class="mt-4 text-base sm:text-lg text-slate-600 max-w-2xl mx-auto">
-            Convert CSV to Database formats or import Database files into CSV, inspect and edit tables in fullscreen, and export in your chosen database format.
-        </p>
-    </section>
-
     <!-- Main Interactive Converter Workspace -->
-    <main id="converter-tool" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-        <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200 overflow-hidden">
+    <main id="converter-tool" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200 overflow-visible">
             
             <!-- Converter Direction Mode Switcher (CSV -> Database Converter / Database -> CSV Converter) -->
-            <div class="bg-slate-900 text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="bg-slate-900 text-white px-6 py-3.5 rounded-t-2xl flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2">
                     <button id="mode-csv-to-db" onclick="setConversionDirection('csv-to-db')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white flex items-center space-x-2 transition-all">
                         <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5"></i>
@@ -148,21 +114,21 @@
             </div>
 
             <!-- Workspace Top Control Bar -->
-            <div class="bg-slate-50/80 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="bg-slate-50/80 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4 overflow-visible">
                 <div class="flex items-center space-x-2">
-                    <button id="tab-upload" onclick="switchInputMode('upload')" class="px-4 py-2 rounded-lg text-sm font-semibold bg-white text-brand-600 shadow-sm border border-slate-200 flex items-center space-x-2 transition-all">
+                    <button type="button" id="tab-upload" onclick="switchInputMode('upload')" class="px-4 py-2 rounded-lg text-sm font-semibold bg-white text-brand-600 shadow-sm border border-slate-200 flex items-center space-x-2 transition-all">
                         <i data-lucide="upload-cloud" class="w-4 h-4"></i>
                         <span id="upload-tab-label">Upload CSV / Database File</span>
                     </button>
-                    <button id="tab-paste" onclick="switchInputMode('paste')" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center space-x-2 transition-all">
+                    <button type="button" id="tab-paste" onclick="switchInputMode('paste')" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center space-x-2 transition-all">
                         <i data-lucide="clipboard-paste" class="w-4 h-4"></i>
                         <span>Paste Content</span>
                     </button>
                 </div>
 
                 <!-- CSV / Database Parsing & Target Format Options -->
-                <div class="flex flex-wrap items-center gap-4 text-sm">
-                    <div class="flex items-center space-x-2">
+                <div class="flex flex-wrap items-center gap-4 text-sm overflow-visible">
+                    <div id="target-db-format-field" class="hidden flex items-center space-x-2 dropdown-downward">
                         <label for="target-db-format-select" class="text-slate-600 font-semibold text-xs">Target Database Format:</label>
                         <select id="target-db-format-select" onchange="handleTargetDBFormatChange()" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
                             <optgroup label="Локальные и встраиваемые базы данных">
@@ -202,7 +168,7 @@
                         <input type="text" id="table-name-input" value="customers_db" oninput="refreshOutputs()" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 w-36">
                     </div>
 
-                    <div class="flex items-center space-x-2">
+                    <div id="delimiter-field" class="hidden flex items-center space-x-2 dropdown-downward">
                         <label for="delimiter-select" class="text-slate-500 font-medium">Delimiter:</label>
                         <select id="delimiter-select" onchange="reparseCurrentInput()" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
                             <option value="">Auto-detect</option>
@@ -223,7 +189,7 @@
             <!-- Input Zone (Upload or Paste) -->
             <div class="p-6 border-b border-slate-200">
                 <!-- Mode 1: File Dropzone -->
-                <div id="upload-zone" class="relative border-2 border-dashed border-slate-300 rounded-xl p-8 sm:p-10 text-center hover:border-brand-500 hover:bg-brand-50/30 transition-all cursor-pointer group" onclick="document.getElementById('csv-file-input').click()">
+                <div id="upload-zone" class="relative border-2 border-dashed border-slate-300 rounded-xl p-8 sm:p-10 text-center hover:border-brand-500 hover:bg-brand-50/30 transition-all cursor-pointer group" onclick="triggerFileUploadDialog()">
                     <input type="file" id="csv-file-input" accept=".csv,.tsv,.txt,.db,.sqlite,.sqlite3,.sqlitedb,.wal,.shm,.mdf,.ndf,.ldf,.ibd,.my,.accdb,.mdb,.dbf,.nsf,.fdb,.gdb,.sql,.bak,.dif,.trn" class="hidden" onchange="handleFileUpload(event)">
                     <div class="w-14 h-14 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center mx-auto mb-4 group-hover:scale-105 transition-transform">
                         <i data-lucide="file-spreadsheet" class="w-7 h-7"></i>
@@ -241,7 +207,6 @@
                     <div class="flex items-center justify-between mb-2">
                         <label for="raw-csv-textarea" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Raw CSV or Database Content</label>
                         <div class="space-x-2">
-                            <button onclick="loadSampleCSV()" class="text-xs font-medium text-brand-600 hover:underline">Insert Sample CSV</button>
                             <button onclick="clearAllData()" class="text-xs font-medium text-rose-600 hover:underline">Clear</button>
                         </div>
                     </div>
@@ -473,120 +438,14 @@
         </div>
     </div>
 
-    <!-- How It Works Section (Stackby-style 3-step guide) -->
-    <section id="how-it-works" class="py-16 bg-white border-t border-slate-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-2xl mx-auto mb-12">
-                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">How to Convert CSV to a Database Online</h2>
-                <p class="mt-3 text-sm sm:text-base text-slate-600">Transform flat spreadsheet files into structured, typed database tables in three simple steps without writing any code.</p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <div class="w-10 h-10 rounded-xl bg-brand-600 text-white font-bold flex items-center justify-center mb-4">1</div>
-                    <h3 class="text-lg font-bold text-slate-900 mb-2">Upload or Paste CSV / DB</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed">Drag and drop your `.csv` or supported database file, or paste raw data directly into the workspace. Delimiters, database formats, and headers are detected automatically.</p>
-                </div>
-
-                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <div class="w-10 h-10 rounded-xl bg-brand-600 text-white font-bold flex items-center justify-center mb-4">2</div>
-                    <h3 class="text-lg font-bold text-slate-900 mb-2">Map Column Data Types & Inspect</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed">Our engine automatically infers field types (Text, Number, Currency, Date, Email, Boolean). Edit cells inline, expand the table to fullscreen, or adjust schema rules.</p>
-                </div>
-
-                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <div class="w-10 h-10 rounded-xl bg-brand-600 text-white font-bold flex items-center justify-center mb-4">3</div>
-                    <h3 class="text-lg font-bold text-slate-900 mb-2">Export to Database Format or CSV</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed">Select your target database format on export or convert back to `.csv` and structured `.json` in one click.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Key Features Grid -->
-    <section id="features" class="py-16 bg-slate-50 border-t border-slate-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-2xl mx-auto mb-12">
-                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Why Use Our Online CSV to Database Converter?</h2>
-                <p class="mt-3 text-sm sm:text-base text-slate-600">Built for analysts, developers, and operations teams who need clean database schemas fast.</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
-                        <i data-lucide="shield-check" class="w-5 h-5"></i>
-                    </div>
-                    <h4 class="font-bold text-slate-900 text-base mb-1.5">100% Private & Local</h4>
-                    <p class="text-xs text-slate-600 leading-relaxed">Your CSV and database files never leave your browser. All parsing, type detection, and SQL generation happen locally on your device.</p>
-                </div>
-
-                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="w-10 h-10 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center mb-4">
-                        <i data-lucide="wand-2" class="w-5 h-5"></i>
-                    </div>
-                    <h4 class="font-bold text-slate-900 text-base mb-1.5">Smart Type Inference</h4>
-                    <p class="text-xs text-slate-600 leading-relaxed">Automatically distinguishes integers, decimals, booleans, dates, URLs, and emails from plain text strings.</p>
-                </div>
-
-                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center mb-4">
-                        <i data-lucide="edit-3" class="w-5 h-5"></i>
-                    </div>
-                    <h4 class="font-bold text-slate-900 text-base mb-1.5">Interactive Grid Editor</h4>
-                    <p class="text-xs text-slate-600 leading-relaxed">Filter records, fix typos in cells, add new rows, remove invalid entries, or toggle fullscreen table view before exporting.</p>
-                </div>
-
-                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="w-10 h-10 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center mb-4">
-                        <i data-lucide="layers" class="w-5 h-5"></i>
-                    </div>
-                    <h4 class="font-bold text-slate-900 text-base mb-1.5">Multi-Format DB Support</h4>
-                    <p class="text-xs text-slate-600 leading-relaxed">Import and export across local, server, desktop, legacy, backup, and SQL script database formats as well as CSV and JSON.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- FAQ Section -->
-    <section id="faq" class="py-16 bg-white border-t border-slate-200">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 class="text-2xl font-bold text-slate-900 text-center mb-8">Frequently Asked Questions</h2>
-            <div class="space-y-4">
-                <details class="group bg-slate-50 rounded-xl border border-slate-200 p-5" open>
-                    <summary class="font-semibold text-sm text-slate-900 cursor-pointer flex items-center justify-between">
-                        <span>Is my CSV or database data uploaded to any server?</span>
-                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform"></i>
-                    </summary>
-                    <p class="mt-3 text-xs text-slate-600 leading-relaxed">No. This tool runs entirely in your web browser using JavaScript. Your files and records are never transmitted over the network or stored on external servers.</p>
-                </details>
-
-                <details class="group bg-slate-50 rounded-xl border border-slate-200 p-5">
-                    <summary class="font-semibold text-sm text-slate-900 cursor-pointer flex items-center justify-between">
-                        <span>Which database formats are supported for import and export?</span>
-                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform"></i>
-                    </summary>
-                    <p class="mt-3 text-xs text-slate-600 leading-relaxed">The converter supports .db, .sqlite, .sqlite3, .sqlitedb, .wal, .shm, .mdf, .ndf, .ldf, .ibd, .my, .accdb, .mdb, .dbf, .nsf, .fdb, .gdb, .sql, .bak, .dif, and .trn formats, as well as CSV and JSON exports.</p>
-                </details>
-
-                <details class="group bg-slate-50 rounded-xl border border-slate-200 p-5">
-                    <summary class="font-semibold text-sm text-slate-900 cursor-pointer flex items-center justify-between">
-                        <span>Can I view the data table in fullscreen and modify column types?</span>
-                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform"></i>
-                    </summary>
-                    <p class="mt-3 text-xs text-slate-600 leading-relaxed">Yes! Click the Fullscreen button on the table view to expand it to full screen height and width, and use the Field Types & Schema tab to customize columns and constraints.</p>
-                </details>
-            </div>
-        </div>
-    </section>
-
     <!-- Footer -->
     <footer class="bg-slate-900 text-slate-400 py-10 border-t border-slate-800">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
             <div class="flex items-center space-x-2 text-white font-semibold">
                 <i data-lucide="database" class="w-4 h-4 text-brand-500"></i>
-                <span>DataStack Online Database Tools</span>
+                <span>Converter One</span>
             </div>
-            <p>Free CSV ⇄ Database Converter • Instant Grid, SQL, DB & CSV Transformation</p>
+            <p>Copyright © | 2022 - 2026 | <a href="#converter-tool" target="_blank" rel="noopener noreferrer" class="underline hover:text-white">Converter One</a> | All copyrights are reserved and belong to Converter One.</p>
         </div>
     </footer>
 
@@ -594,6 +453,58 @@
     <script>
         // Initialize Lucide icons
         lucide.createIcons();
+
+        // Force native select dropdowns to open downwards when clicked
+        function forceDownwardDropdown(selectEl) {
+            if (!selectEl) return;
+            selectEl.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+                const rect = this.getBoundingClientRect();
+                const optionCount = this.querySelectorAll('option').length || 1;
+                const estimatedHeight = Math.min(optionCount * 24 + 12, 240);
+                const spaceBelow = window.innerHeight - rect.bottom;
+                if (spaceBelow < estimatedHeight) {
+                    window.scrollBy({
+                        top: estimatedHeight - spaceBelow + 24,
+                        behavior: 'instant'
+                    });
+                }
+                const currentSize = parseInt(this.getAttribute('size') || '0', 10);
+                if (currentSize > 1) {
+                    this.removeAttribute('size');
+                    this.blur();
+                    return;
+                }
+                const visibleRows = Math.min(optionCount, 8);
+                this.setAttribute('size', String(visibleRows));
+                this.style.position = 'absolute';
+                this.style.top = '100%';
+                this.style.left = '0';
+                this.style.zIndex = '9999';
+
+                const closeMenu = (ev) => {
+                    if (ev && ev.target === this) return;
+                    this.removeAttribute('size');
+                    this.style.position = '';
+                    this.style.top = '';
+                    this.style.left = '';
+                    this.style.zIndex = '';
+                    document.removeEventListener('click', closeMenu);
+                };
+                setTimeout(() => document.addEventListener('click', closeMenu), 0);
+            });
+
+            selectEl.addEventListener('change', function() {
+                this.removeAttribute('size');
+                this.style.position = '';
+                this.style.top = '';
+                this.style.left = '';
+                this.style.zIndex = '';
+            });
+        }
+
+        forceDownwardDropdown(document.getElementById('target-db-format-select'));
+        forceDownwardDropdown(document.getElementById('delimiter-select'));
 
         // Supported Database Extensions
         const SUPPORTED_DB_EXTENSIONS = [
@@ -628,14 +539,18 @@
             { value: 'URL', label: 'URL / Link', icon: 'link' }
         ];
 
-        // Sample Dataset for instant testing
-        const SAMPLE_CSV_DATA = `id,full_name,email,department,role,annual_salary,is_active,hire_date,portfolio_url
-101,Elena Rostova,elena.rostova@company.io,Engineering,Principal Architect,165000.00,true,2022-03-15,https://elenarostova.dev
-102,Marcus Vance,m.vance@company.io,Product,Senior Product Manager,142500.00,true,2023-01-10,https://mvance.io
-103,Priya Nair,priya.nair@company.io,Data Science,Lead ML Engineer,158000.50,true,2021-11-04,https://priyanair.ai
-104,David Kim,david.kim@company.io,Design,Staff UX Designer,134000.00,false,2020-07-22,https://dkimdesign.co
-105,Sofia Mendoza,sofia.m@company.io,Operations,RevOps Lead,128000.00,true,2024-02-01,https://sofiamendoza.com
-106,Liam O'Connor,liam.oconnor@company.io,Engineering,Backend Developer,122000.75,true,2023-08-19,https://liamcode.net`;
+        // Update visibility of Target Database Format and Delimiter fields based on direction
+        function updateDirectionFieldsVisibility() {
+            const targetFormatField = document.getElementById('target-db-format-field');
+            const delimiterField = document.getElementById('delimiter-field');
+            if (appState.direction === 'db-to-csv') {
+                targetFormatField.classList.remove('hidden');
+                delimiterField.classList.remove('hidden');
+            } else {
+                targetFormatField.classList.add('hidden');
+                delimiterField.classList.add('hidden');
+            }
+        }
 
         // Drag and Drop Listeners
         const uploadZone = document.getElementById('upload-zone');
@@ -667,6 +582,7 @@
                 btnDbToCsv.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white flex items-center space-x-2 transition-all';
                 btnCsvToDb.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:text-white flex items-center space-x-2 transition-all';
             }
+            updateDirectionFieldsVisibility();
             updateDetectedDatabaseFormatDisplay();
         }
 
@@ -698,6 +614,16 @@
                 dlLabel.textContent = 'Export Database (.JSON)';
             } else {
                 dlLabel.textContent = `Export Database (${appState.targetDbFormat})`;
+            }
+        }
+
+        // Trigger file dialog for Upload CSV / Database File
+        function triggerFileUploadDialog() {
+            switchInputMode('upload');
+            const fileInput = document.getElementById('csv-file-input');
+            if (fileInput) {
+                fileInput.value = '';
+                fileInput.click();
             }
         }
 
@@ -845,19 +771,6 @@
             } else {
                 document.getElementById('database-output-section').classList.add('hidden');
             }
-        }
-
-        // Load Sample CSV
-        function loadSampleCSV() {
-            appState.detectedDbFormat = null;
-            setConversionDirection('csv-to-db');
-            updateDetectedDatabaseFormatDisplay();
-            switchInputMode('paste');
-            document.getElementById('raw-csv-textarea').value = SAMPLE_CSV_DATA;
-            document.getElementById('table-name-input').value = 'employees_database';
-            appState.rawCSV = SAMPLE_CSV_DATA;
-            parseCSVToDatabase(SAMPLE_CSV_DATA);
-            showToast('Loaded sample employee dataset (6 records, 9 typed columns).');
         }
 
         // Clear all data
@@ -1227,7 +1140,7 @@
                 }
             };
 
-            let sql = `-- Generated by DataStack CSV ⇄ Database Converter\n`;
+            let sql = `-- Generated by Converter One CSV ⇄ Database Converter\n`;
             sql += `-- Target Format: ${appState.targetDbFormat} | Dialect: ${dialect.toUpperCase()} | Records: ${appState.rows.length}\n\n`;
             sql += `CREATE TABLE ${q}${tableName}${q} (\n`;
 
